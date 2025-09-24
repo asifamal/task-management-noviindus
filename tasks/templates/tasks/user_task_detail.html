@@ -1,0 +1,161 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}{{ task.title }} - Task Management System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-tasks me-2"></i>{{ task.title }}</h1>
+    <a href="{% url 'user_my_tasks' %}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-2"></i>Back to Tasks
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Task Details</h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Title:</strong></div>
+                    <div class="col-sm-9">{{ task.title }}</div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Description:</strong></div>
+                    <div class="col-sm-9">
+                        {% if task.description %}
+                            {{ task.description|linebreaks }}
+                        {% else %}
+                            <span class="text-muted">No description provided</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Assigned To:</strong></div>
+                    <div class="col-sm-9">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Due Date:</strong></div>
+                    <div class="col-sm-9">
+                        {% if task.due_date %}
+                            {{ task.due_date|date:"F d, Y" }}
+                            {% if task.due_date < today %}
+                                <span class="badge bg-danger ms-2">Overdue</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-muted">No due date set</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Created:</strong></div>
+                    <div class="col-sm-9">{{ task.created_at|date:"F d, Y g:i A" }}</div>
+                </div>
+                
+                {% if task.status == 'Completed' %}
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Completion Report:</strong></div>
+                    <div class="col-sm-9">
+                        {% if task.completion_report %}
+                            {{ task.completion_report|linebreaks }}
+                        {% else %}
+                            <span class="text-muted">No completion report provided</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-sm-3"><strong>Worked Hours:</strong></div>
+                    <div class="col-sm-9">
+                        {% if task.worked_hours %}
+                            {{ task.worked_hours }} hours
+                        {% else %}
+                            <span class="text-muted">No hours recorded</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Update Task</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Status <span class="text-danger">*</span></label>
+                        <select class="form-select" id="status" name="status" required>
+                            <option value="Pending" {% if task.status == 'Pending' %}selected{% endif %}>Pending</option>
+                            <option value="In Progress" {% if task.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                            <option value="Completed" {% if task.status == 'Completed' %}selected{% endif %}>Completed</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="completion-report-group" style="{% if task.status != 'Completed' %}display: none;{% endif %}">
+                        <label for="completion_report" class="form-label">Completion Report <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="completion_report" name="completion_report" rows="4" placeholder="Describe what was accomplished...">{% if task.completion_report %}{{ task.completion_report }}{% endif %}</textarea>
+                    </div>
+                    
+                    <div class="mb-3" id="worked-hours-group" style="{% if task.status != 'Completed' %}display: none;{% endif %}">
+                        <label for="worked_hours" class="form-label">Worked Hours <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="worked_hours" name="worked_hours" step="0.5" min="0" placeholder="0.0" value="{% if task.worked_hours %}{{ task.worked_hours }}{% endif %}">
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-save me-2"></i>Update Task
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Current Status</h5>
+            </div>
+            <div class="card-body text-center">
+                <span class="badge bg-{% if task.status == 'Completed' %}success{% elif task.status == 'In Progress' %}primary{% else %}warning{% endif %} fs-6">
+                    {{ task.status }}
+                </span>
+                <br><small class="text-muted mt-2 d-block">Last updated: {{ task.updated_at|date:"M d, Y g:i A" }}</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const statusSelect = document.getElementById('status');
+    const completionReportGroup = document.getElementById('completion-report-group');
+    const workedHoursGroup = document.getElementById('worked-hours-group');
+    const completionReport = document.getElementById('completion_report');
+    const workedHours = document.getElementById('worked_hours');
+    
+    function toggleCompletionFields() {
+        if (statusSelect.value === 'Completed') {
+            completionReportGroup.style.display = 'block';
+            workedHoursGroup.style.display = 'block';
+            completionReport.required = true;
+            workedHours.required = true;
+        } else {
+            completionReportGroup.style.display = 'none';
+            workedHoursGroup.style.display = 'none';
+            completionReport.required = false;
+            workedHours.required = false;
+        }
+    }
+    
+    statusSelect.addEventListener('change', toggleCompletionFields);
+    toggleCompletionFields(); // Initialize on page load
+});
+</script>
+{% endblock %}
